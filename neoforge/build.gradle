@@ -1,0 +1,106 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.149'
+}
+
+def projectInfo = new Properties()
+file('../gradle.properties').withInputStream { projectInfo.load(it) }
+version = projectInfo.mod_version
+group = projectInfo.mod_group
+base.archivesName = 'rnr-concrete-flow-neoforge-1.21.1'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+java.withSourcesJar()
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+repositories {
+    exclusiveContent {
+        forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
+    mavenCentral()
+}
+
+sourceSets.main.java.srcDir('../common/src/main/java')
+sourceSets.test.java.srcDir('../src/test/java')
+sourceSets {
+    gameTest {
+        java.srcDir('../common/src/gameTest/java')
+        compileClasspath += sourceSets.main.output + configurations.compileClasspath
+        runtimeClasspath += sourceSets.main.output + configurations.runtimeClasspath
+    }
+}
+
+neoForge {
+    version = '21.1.234'
+    runs {
+        gameTestServer {
+            type = 'gameTestServer'
+            gameDirectory = file("run/gametest/${providers.gradleProperty('tfc_file').getOrElse('zM6ZmilV')}")
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'rnr_concrete_flow'
+        }
+    }
+    mods {
+        rnr_concrete_flow {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.gameTest
+        }
+    }
+}
+
+dependencies {
+    implementation 'maven.modrinth:roads-and-roofs-tfc:xbtrNvLp'
+    implementation "maven.modrinth:terrafirmacraft:${providers.gradleProperty('tfc_file').getOrElse('zM6ZmilV')}"
+    runtimeOnly 'maven.modrinth:block-runner:Cb7KF5iF'
+    runtimeOnly 'maven.modrinth:puzzles-lib:kmN5PWk9'
+    runtimeOnly 'maven.modrinth:patchouli:BIogJv2D'
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') { useJUnitPlatform() }
+tasks.register('verifyReleaseJar') {
+    dependsOn tasks.jar
+    doLast {
+        new java.util.zip.ZipFile(tasks.jar.archiveFile.get().asFile).withCloseable { zip ->
+            def entries = zip.entries().collect { it.name }
+            def required = ['META-INF/neoforge.mods.toml', 'rnr_concrete_flow.mixins.json']
+            ['BucketSourcePlacementMixin', 'ConcreteBucketMixin', 'InstantBarrelRecipeMixin', 'LandslideRecipeMixin', 'PouringConcretePathBlockMixin'].each {
+                required.add("io/github/atfaster/rnrconcreteflow/mixin/${it}.class".toString())
+            }
+            if (!entries.containsAll(required) || entries.any {
+                it.startsWith('net/') || it.startsWith('com/therighthon/') ||
+                    it.contains('/gametest/') || it.endsWith('road.nbt')
+            }) {
+                throw new GradleException('Unexpected contents in the NeoForge release JAR')
+            }
+        }
+    }
+}
+tasks.named('check') { dependsOn 'verifyReleaseJar' }
+// The dedicated launcher can exit with code zero even when dependency checks abort startup.
+tasks.named('runGameTestServer') {
+    def log = file("run/gametest/${providers.gradleProperty('tfc_file').getOrElse('zM6ZmilV')}/logs/latest.log")
+    long started
+    doFirst { started = System.currentTimeMillis() }
+    doLast {
+        def result = log.exists() ? log.getText('UTF-8') : ''
+        def passed = result =~ /All (\d+) required tests passed/
+        if (log.lastModified() < started || !passed.find() || passed.group(1).toInteger() < 24) {
+            throw new GradleException("Missing successful NeoForge GameTest run in ${log}")
+        }
+    }
+}
+tasks.named('processResources') {
+    inputs.property('mod_version', project.version)
+    filesMatching('META-INF/neoforge.mods.toml') { expand(mod_version: project.version) }
+}
+
+tasks.named('processGameTestResources') {
+    from('../src/gameTest/resources/data/rnr_concrete_flow/structures/road.nbt') {
+        into 'data/rnr_concrete_flow/structure'
+    }
+}

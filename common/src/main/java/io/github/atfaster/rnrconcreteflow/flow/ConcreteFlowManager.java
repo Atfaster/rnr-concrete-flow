@@ -3,17 +3,13 @@ package io.github.atfaster.rnrconcreteflow.flow;
 import io.github.atfaster.rnrconcreteflow.config.RnrConcreteFlowConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.level.LevelEvent;
-import net.minecraftforge.event.server.ServerStoppedEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -33,11 +29,11 @@ public final class ConcreteFlowManager {
     private static final int UPDATE_FLAGS = Block.UPDATE_ALL;
     private static final int MAX_PLANNING_POSITIONS = 65_536;
     private static final ResourceLocation WET_CONCRETE_ID =
-        new ResourceLocation("rnr", "wet_concrete_road");
+        ResourceLocation.parse("rnr:wet_concrete_road");
     private static final TagKey<Block> CONCRETE_SPREADABLE =
-        TagKey.create(Registries.BLOCK, new ResourceLocation("rnr", "concrete_spreadable"));
+        TagKey.create(Registries.BLOCK, ResourceLocation.parse("rnr:concrete_spreadable"));
     private static final TagKey<Block> WET_CONCRETE_ROADS =
-        TagKey.create(Registries.BLOCK, new ResourceLocation("rnr", "wet_concrete_roads"));
+        TagKey.create(Registries.BLOCK, ResourceLocation.parse("rnr:wet_concrete_roads"));
     private static final Direction[] DIRECTIONS = {
         Direction.NORTH,
         Direction.EAST,
@@ -51,7 +47,7 @@ public final class ConcreteFlowManager {
             return;
         }
 
-        Block wetConcrete = ForgeRegistries.BLOCKS.getValue(WET_CONCRETE_ID);
+        Block wetConcrete = BuiltInRegistries.BLOCK.getOptional(WET_CONCRETE_ID).orElse(null);
         if (wetConcrete == null) {
             return;
         }
@@ -85,8 +81,7 @@ public final class ConcreteFlowManager {
 
     /**
      * Starts a paid pour on a foundation. The clicked foundation is included
-     * in the accepted block count and costs the same 40 mB as every reserved
-     * continuation block.
+     * in the accepted block count passed to the container's payment callback.
      */
     public static int startFromFoundation(
         ServerLevel level,
@@ -102,13 +97,16 @@ public final class ConcreteFlowManager {
         }
 
         PlanningContext context = PlanningContext.create(level);
+        if (context.reservations.containsKey(origin)) {
+            return 0;
+        }
         PlanningResult result = plan(level, origin, requestedBlocks - 1, context);
         int acceptedBlocks = result.newReservations.size() + 1;
         if (!payment.test(acceptedBlocks) || !isSpreadable(level, origin)) {
             return 0;
         }
 
-        Block wetConcrete = ForgeRegistries.BLOCKS.getValue(WET_CONCRETE_ID);
+        Block wetConcrete = BuiltInRegistries.BLOCK.getOptional(WET_CONCRETE_ID).orElse(null);
         if (wetConcrete == null
             || !level.setBlock(origin, wetConcrete.defaultBlockState(), UPDATE_FLAGS)) {
             return 0;
@@ -126,12 +124,12 @@ public final class ConcreteFlowManager {
         return state.is(CONCRETE_SPREADABLE);
     }
 
-    @SubscribeEvent
-    public static void onLevelTick(TickEvent.LevelTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel level)) {
-            return;
-        }
+    public static boolean hasReservation(ServerLevel level, BlockPos pos) {
+        List<FlowTask> tasks = TASKS.get(level);
+        return tasks != null && tasks.stream().anyMatch(task -> task.reservations.containsKey(pos));
+    }
 
+    public static void tick(ServerLevel level) {
         List<FlowTask> levelTasks = TASKS.get(level);
         if (levelTasks == null) {
             return;
@@ -142,7 +140,7 @@ public final class ConcreteFlowManager {
             return;
         }
 
-        Block wetConcrete = ForgeRegistries.BLOCKS.getValue(WET_CONCRETE_ID);
+        Block wetConcrete = BuiltInRegistries.BLOCK.getOptional(WET_CONCRETE_ID).orElse(null);
         if (wetConcrete == null) {
             TASKS.remove(level);
             return;
@@ -163,15 +161,11 @@ public final class ConcreteFlowManager {
         }
     }
 
-    @SubscribeEvent
-    public static void onLevelUnload(LevelEvent.Unload event) {
-        if (event.getLevel() instanceof ServerLevel level) {
-            TASKS.remove(level);
-        }
+    public static void unload(ServerLevel level) {
+        TASKS.remove(level);
     }
 
-    @SubscribeEvent
-    public static void onServerStopped(ServerStoppedEvent event) {
+    public static void stop() {
         TASKS.clear();
     }
 

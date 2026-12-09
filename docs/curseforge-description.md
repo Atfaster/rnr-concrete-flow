@@ -8,8 +8,8 @@ large concrete-road construction without bypassing its material cost.
 - One concrete bucket fills up to 25 nearest connected road foundations.
 - Additional concrete can extend an existing wet-concrete area without paying
   again for blocks that are already wet.
-- Refills cost 40 mB per new block. Each normal click uses at most one bucket,
-  while larger containers retain their unused contents for repeated clicks.
+- A metal concrete bucket empties when it fills at least one new foundation.
+  A TFC barrel spends 40 mB per new block, up to 1,000 mB per click.
 - Concrete follows narrow roads, turns, branches, and stepped downhill slopes.
 - Blocked directions no longer waste part of the bucket.
 - Spread speed is configurable and defaults to RNR's original 10-tick delay.
@@ -22,10 +22,10 @@ Every feature can be disabled independently in the server config.
 
 ## Requirements
 
-- Minecraft 1.20.1
-- Forge 47.4.18+
-- TerraFirmaCraft 3.2.20 through 3.2.x (tested through 3.2.23)
-- Roads and Roofs TFC 0.2.2 through 0.2.x (tested through 0.2.4)
+| Minecraft | Loader | TerraFirmaCraft | Roads and Roofs TFC |
+| --- | --- | --- | --- |
+| 1.20.1 | Forge 47.4.15 or newer for 1.20.1 | 3.2.15 through 3.2.x (tested through 3.2.30) | 0.2.1 through 0.2.x (tested through 0.2.7) |
+| 1.21.1 | NeoForge 21.1.234 or newer in 21.1.x | 4.2.11 through 4.2.16 (both endpoints tested) | 1.0.4 |
 
 The mod is required on the server and optional on connecting clients. Install it
 locally for singleplayer.

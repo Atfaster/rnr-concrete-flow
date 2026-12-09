@@ -13,16 +13,39 @@ jobs:
   build:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: Minimum supported dependencies
+          - name: Minimum supported dependencies (RNR 0.2.1)
+            forge_version: '47.4.15'
+            tfc_file: '6656048'
+            rnr_file: '5852507'
+          - name: RNR 0.2.2 with TFC 3.2.20
+            forge_version: '47.4.18'
             tfc_file: '7442504'
             rnr_file: '7339318'
-          - name: Latest tested dependencies
+          - name: Release compile dependencies
+            forge_version: '47.4.18'
             tfc_file: '8242625'
             rnr_file: '8099778'
+          - name: RNR 0.2.3 with TFC 3.2.30
+            forge_version: '47.4.18'
+            tfc_file: '9510317'
+            rnr_file: '8089851'
+          - name: RNR 0.2.5 with TFC 3.2.30
+            forge_version: '47.4.18'
+            tfc_file: '9510317'
+            rnr_file: '8573489'
+          - name: RNR 0.2.6 with TFC 3.2.30
+            forge_version: '47.4.18'
+            tfc_file: '9510317'
+            rnr_file: '8986076'
+          - name: RNR 0.2.7 with TFC 3.2.30
+            forge_version: '47.4.18'
+            tfc_file: '9510317'
+            rnr_file: '9804192'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95 # v5.6.0
@@ -34,10 +57,48 @@ jobs:
         run: chmod +x gradlew
       - name: Build and test
         run: >-
-          ./gradlew clean build --no-daemon
+          ./gradlew clean build runGameTestServer --no-daemon
+          -Pforge_version=${{ matrix.forge_version }}
           -Ptfc_curse_file=${{ matrix.tfc_file }}
           -Prnr_curse_file=${{ matrix.rnr_file }}
+      - name: Save GameTest server log
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: gametest-${{ matrix.rnr_file }}-${{ matrix.tfc_file }}
+          path: run/gametest/${{ matrix.rnr_file }}-${{ matrix.tfc_file }}/logs/latest.log
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: rnr-concrete-flow-${{ matrix.rnr_file }}-${{ matrix.tfc_file }}
           path: build/libs/*.jar
+
+  neoforge:
+    name: NeoForge 1.21.1 / TFC ${{ matrix.tfc }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - tfc: '4.2.11'
+            file: 'Cvw1rnGv'
+          - tfc: '4.2.16'
+            file: 'zM6ZmilV'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@3f131e8634966bd73d06cc69884922b02e6faf92
+        with:
+          gradle-version: '8.14.4'
+      - run: gradle -p neoforge clean build runGameTestServer --no-daemon -Ptfc_file=${{ matrix.file }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: neoforge-tfc-${{ matrix.tfc }}
+          path: |
+            neoforge/build/libs/*.jar
+            neoforge/run/gametest/${{ matrix.file }}/logs/latest.log

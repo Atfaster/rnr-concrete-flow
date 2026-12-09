@@ -17,6 +17,16 @@ java {
     withSourcesJar()
 }
 
+sourceSets.main.java.srcDir('common/src/main/java')
+
+sourceSets {
+    gameTest {
+        java.srcDir('common/src/gameTest/java')
+        compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+        runtimeClasspath += compileClasspath
+    }
+}
+
 repositories {
     maven {
         url = 'https://www.cursemaven.com'
@@ -30,6 +40,18 @@ minecraft {
     mappings channel: 'official', version: minecraft_version
 
     runs {
+        gameTestServer {
+            workingDirectory project.file("run/gametest/${rnr_curse_file}-${tfc_curse_file}")
+            property 'forge.enabledGameTestNamespaces', mod_id
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${project.buildDir}/createSrgToMcp/output.srg"
+            mods {
+                rnr_concrete_flow {
+                    source sourceSets.main
+                    source sourceSets.gameTest
+                }
+            }
+        }
         client {
             workingDirectory project.file('run/client')
             property 'forge.logging.console.level', 'info'
@@ -64,6 +86,7 @@ dependencies {
 
     implementation fg.deobf("curse.maven:terrafirmacraft-302973:${tfc_curse_file}")
     implementation fg.deobf("curse.maven:roads-and-roofs-tfc-1048212:${rnr_curse_file}")
+    runtimeOnly fg.deobf('curse.maven:patchouli-306770:7731017')
 
     testImplementation platform('org.junit:junit-bom:5.10.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'
@@ -88,6 +111,13 @@ tasks.named('processResources', ProcessResources).configure {
     inputs.properties properties
     filesMatching('META-INF/mods.toml') {
         expand properties
+    }
+}
+
+tasks.named('processGameTestResources', ProcessResources).configure {
+    dependsOn tasks.named('compileJava')
+    from(layout.buildDirectory.file('tmp/compileJava/compileJava-refmap.json')) {
+        rename { 'rnr_concrete_flow.refmap.json' }
     }
 }
 
@@ -135,9 +165,27 @@ tasks.register('verifyReleaseJar') {
                 throw new GradleException("Release JAR bundles forbidden dependency classes under ${forbidden}")
             }
         }
+        if (entries.any { it.contains('/rnrconcreteflow/gametest/') ||
+            it.endsWith('/data/rnr_concrete_flow/structures/road.nbt') }) {
+            throw new GradleException('Release JAR contains GameTest classes or the test road')
+        }
     }
 }
 
 tasks.named('check').configure {
     dependsOn tasks.named('verifyReleaseJar')
+}
+
+tasks.matching { it.name == 'runGameTestServer' }.configureEach {
+    dependsOn 'gameTestClasses', 'createSrgToMcp'
+    long started
+    doFirst { started = System.currentTimeMillis() }
+    doLast {
+        def serverLog = new File(workingDir, 'logs/latest.log')
+        def result = serverLog.isFile() ? serverLog.getText('UTF-8') : ''
+        def passed = result =~ /All (\d+) required tests passed/
+        if (serverLog.lastModified() < started || !passed.find() || passed.group(1).toInteger() < 22) {
+            throw new GradleException("GameTest server did not report a passing suite in ${serverLog}")
+        }
+    }
 }

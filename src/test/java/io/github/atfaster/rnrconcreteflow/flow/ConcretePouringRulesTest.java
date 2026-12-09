@@ -23,9 +23,10 @@ class ConcretePouringRulesTest {
     }
 
     @Test
-    void everyInteractionIsLimitedToOneBucket() {
-        assertEquals(25, ConcretePouringRules.availableBlocks(10_000));
-        assertEquals(1_000, ConcretePouringRules.concreteForBlocks(25));
+    void chargesOnlyForAcceptedFoundations() {
+        assertEquals(0, ConcretePouringRules.concreteForBlocks(0));
+        assertEquals(80, ConcretePouringRules.concreteForBlocks(2));
+        assertEquals(680, ConcretePouringRules.concreteForBlocks(17));
     }
 
     @Test

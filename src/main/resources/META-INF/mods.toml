@@ -20,7 +20,7 @@ landslides, and concrete powder can consume part of excess barrel water.
 [[dependencies.${mod_id}]]
 modId="forge"
 mandatory=true
-versionRange="[47.4.18,)"
+versionRange="[47.4.15,)"
 ordering="NONE"
 side="BOTH"
 
@@ -34,13 +34,13 @@ side="BOTH"
 [[dependencies.${mod_id}]]
 modId="tfc"
 mandatory=true
-versionRange="[3.2.20,3.3)"
+versionRange="[3.2.15,3.3)"
 ordering="AFTER"
 side="BOTH"
 
 [[dependencies.${mod_id}]]
 modId="rnr"
 mandatory=true
-versionRange="[0.2.2,0.3)"
+versionRange="[0.2.1,0.3)"
 ordering="AFTER"
 side="BOTH"

@@ -1,7 +1,10 @@
 .gradle/
+__pycache__/
 build/
 run/
 out/
+/bin/
+/bin/
 
 .idea/
 *.iml

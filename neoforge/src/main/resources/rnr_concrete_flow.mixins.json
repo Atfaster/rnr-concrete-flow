@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.atfaster.rnrconcreteflow.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "BucketSourcePlacementMixin",
+    "ConcreteBucketMixin",
+    "InstantBarrelRecipeMixin",
+    "LandslideRecipeMixin",
+    "PouringConcretePathBlockMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
